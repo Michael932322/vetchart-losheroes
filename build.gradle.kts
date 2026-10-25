@@ -1,25 +1,6 @@
+// Archivo de compilación raíz: solo declara los plugins; cada módulo los aplica.
 plugins {
-    kotlin("jvm") version "2.0.21"
-    application
-}
-
-group = "com.vetsolutions"
-version = "2.0.0"
-
-repositories {
-    mavenCentral()
-}
-
-kotlin {
-    jvmToolchain(17)
-}
-
-application {
-    mainClass.set("com.vetsolutions.vetchart.MainKt")
-    // Permite leer datos desde la consola al ejecutar con ./gradlew run
-    applicationDefaultJvmArgs = listOf("-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8")
-}
-
-tasks.named<JavaExec>("run") {
-    standardInput = System.`in`
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.kotlin.android) apply false
+    alias(libs.plugins.kotlin.compose) apply false
 }

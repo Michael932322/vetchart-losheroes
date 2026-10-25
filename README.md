@@ -1,8 +1,9 @@
-# VetChart Los Héroes — Etapa 2 (aplicación de consola en Kotlin)
+# VetChart Los Héroes — Etapa 3 (aplicación Android con Jetpack Compose)
 
-Núcleo funcional del proyecto de cátedra propuesto en la Etapa 1: sistema de gestión
-administrativa y clínica para **Veterinaria Los Héroes**, implementado en Kotlin con
-Programación Orientada a Objetos y una interfaz de consola.
+Primera entrega de la versión Android del proyecto de cátedra: sistema de gestión
+administrativa y clínica para **Veterinaria Los Héroes**. Se reutiliza el núcleo en
+Kotlin de la Etapa 2 (modelo, repositorios, servicios y validaciones) y se le agrega
+una interfaz gráfica construida con **Jetpack Compose** y **Material 3**.
 
 **Grupo C – Vet Solutions** · Universidad Don Bosco · Desarrollo de Software para Móviles
 Docente: Ing. Carlos Emanuel Dubón Cornejo
@@ -17,26 +18,48 @@ Docente: Ing. Carlos Emanuel Dubón Cornejo
 
 ---
 
+## Requerimientos de la entrega
+
+| Requerimiento | Dónde está |
+|---|---|
+| Autenticación (login/registro) funcional | `ui/autenticacion/` + `servicio/ServicioAutenticacion.kt` |
+| Módulo principal con interfaz en Compose | `ui/inicio/`, `ui/mascotas/`, `ui/citas/`, `ui/reportes/`, `ui/perfil/` |
+| Navegación entre pantallas | `ui/navegacion/NavegacionVetChart.kt` (Navigation Compose) |
+| Validaciones de formularios | `util/ReglasFormulario.kt` + estado de cada ViewModel |
+
+### Pantallas (según los mockups del Anexo A)
+
+| Mockup | Pantalla en la app |
+|---|---|
+| Fig. 3 Inicio de sesión | `PantallaLogin` (+ `PantallaRegistro` y diálogo de recuperación) |
+| Fig. 4 Menú principal | `PantallaInicio` |
+| Fig. 5 Lista de mascotas | `PantallaMascotas` (búsqueda y filtros) |
+| Fig. 6 Detalle de mascota | `PantallaDetalleMascota` (pestañas Historial / Vacunas / Citas) |
+| Fig. 7 Lista de citas | `PantallaCitas` (confirmar y cancelar) |
+| Fig. 8 Nueva cita | `PantallaNuevaCita` (horarios libres y costo estimado) |
+| Fig. 9 Historial clínico | Pestaña Historial del detalle (línea de tiempo) |
+| Fig. 10 Reportes estadísticos | `PantallaReportes` (solo administrador y veterinario) |
+| — | `PantallaFormularioMascota` (registrar / editar) y `PantallaPerfil` |
+
+---
+
 ## Cómo ejecutar
 
-### Opción A — IntelliJ IDEA / Android Studio
-1. `File > Open` y seleccionar la carpeta del proyecto (detecta Gradle automáticamente).
-2. Abrir `src/main/kotlin/com/vetsolutions/vetchart/Main.kt` y ejecutar `main()`.
+1. Android Studio (Ladybug o más reciente) → `File > Open` → seleccionar esta carpeta.
+2. Esperar a que termine **Gradle Sync** (descarga las dependencias la primera vez).
+3. Crear o elegir un emulador con Android 8.0 (API 26) o superior y presionar **Run ▶**.
 
-### Opción B — línea de comandos con Gradle
+Desde la terminal:
+
 ```bash
-./gradlew run --console=plain
+./gradlew assembleDebug          # genera app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest      # pruebas unitarias (lógica, autenticación, validaciones)
+./gradlew connectedAndroidTest   # prueba de interfaz en un emulador encendido
 ```
-
-### Opción C — sin Gradle, solo con el compilador de Kotlin
-```bash
-kotlinc -include-runtime -d vetchart.jar $(find src -name "*.kt")
-java -Dstdout.encoding=UTF-8 -jar vetchart.jar
-```
-
-> En Windows, si los acentos se ven mal en la consola, ejecute antes `chcp 65001`.
 
 ### Usuarios de prueba
+
+En la pantalla de inicio de sesión hay botones de **Cuentas de prueba** que llenan el formulario.
 
 | Correo | Contraseña | Rol |
 |---|---|---|
@@ -47,70 +70,41 @@ java -Dstdout.encoding=UTF-8 -jar vetchart.jar
 | `arodriguez@correo.com` | `cliente123` | Cliente |
 | `ahernandez@correo.com` | `cliente123` | Cliente |
 
+Las cuentas nuevas creadas desde **Regístrese** siempre tienen rol de cliente y exigen
+una contraseña de al menos 8 caracteres con letras y números.
+
 ---
 
-## Estructura del proyecto
+## Arquitectura
 
 ```
-src/main/kotlin/com/vetsolutions/vetchart/
-├── Main.kt                     Punto de entrada y manejo global de excepciones
-├── modelo/
-│   ├── Contratos.kt            Interfaces (Identificable, Reportable, Notificable) y enums
-│   ├── Personas.kt             Clase abstracta Persona + Cliente, Veterinario, Administrador
-│   └── Expediente.kt           Mascota, Cita, Consulta, Vacuna
-├── excepciones/Excepciones.kt  Jerarquía de excepciones propias
-├── repositorio/Repositorios.kt Interfaz genérica Repositorio<T> y repositorios en memoria
-├── servicio/
-│   ├── Sesion.kt               Permisos por rol (Tabla 3 de la Etapa 1)
-│   ├── ServicioGestion.kt      CRUD de clientes y mascotas
-│   ├── ServicioCitas.kt        Agenda, disponibilidad y cálculo de costos
-│   ├── ServicioClinico.kt      Consultas, vacunas y recordatorios
-│   └── ServicioReportes.kt     Estadísticas consolidadas
-├── datos/DatosIniciales.kt     Datos de prueba
-└── ui/AplicacionConsola.kt     Menús, captura de datos y presentación
+app/src/main/java/com/vetsolutions/vetchart/
+├── MainActivity.kt              Única actividad; carga el tema y la navegación
+├── VetChartAplicacion.kt        Application: bitácora y contenedor de dependencias
+├── datos/                       ContenedorApp (sesión + servicios) y DatosIniciales
+├── modelo/                      Entidades de la Etapa 2 (sin cambios)
+├── repositorio/                 Repositorios en memoria de la Etapa 2
+├── servicio/                    Reglas de negocio de la Etapa 2 + ServicioAutenticacion
+├── util/                        Validaciones, ReglasFormulario y Bitacora
+├── excepciones/                 Jerarquía VetChartException
+└── ui/
+    ├── tema/                    Colores, tipografía y TemaVetChart (Material 3)
+    ├── componentes/             Composables reutilizables (campos, botones, tarjetas)
+    ├── navegacion/              Rutas, barra inferior y NavHost
+    ├── autenticacion/           Login, registro y sus ViewModels
+    ├── inicio/ mascotas/ citas/ reportes/ perfil/
+    ├── ModelosUi.kt             Modelos inmutables para la interfaz
+    └── Dependencias.kt          LocalContenedor y vetViewModel { }
 ```
 
-Los archivos de bitácora se generan en tiempo de ejecución dentro de `logs/`.
+- **Vista**: funciones `@Composable` sin estado propio; reciben el estado y avisan los eventos.
+- **Controlador**: un `ViewModel` por pantalla. Valida, llama a los servicios y publica un
+  estado inmutable (`data class Estado…`). Así se aplica el flujo unidireccional de datos.
+- **Modelo**: las mismas clases de la Etapa 2. `ContenedorApp.cambios` avisa a todas las
+  pantallas cuando cambian los datos, para que se actualicen sin recargar.
 
----
+## Limitaciones de esta entrega
 
-## Cumplimiento de los requerimientos técnicos
-
-| Requerimiento | Dónde se implementa |
-|---|---|
-| Kotlin | Todo el proyecto (`src/main/kotlin`) |
-| Clases y objetos | `modelo/`, `servicio/`, `repositorio/` |
-| **Herencia** | `Persona` → `Cliente`, `Veterinario`, `Administrador`; `RepositorioMemoria<T>` → `RepositorioMascotas`, `RepositorioCitas`, etc. |
-| **Interfaces** | `Identificable`, `Reportable`, `Notificable` (con implementación por defecto) y `Repositorio<T>` (genérica) |
-| **Encapsulamiento** | Propiedades con `private set` y métodos validadores (`Persona.actualizarContacto`, `Mascota.actualizar`, `Cita.cancelar`); colecciones internas expuestas como copias inmutables (`Veterinario.pacientesAsignados`, `Mascota.alergias`); contraseña almacenada como resumen SHA-256 |
-| Módulos de la propuesta | Clientes, mascotas, citas, historial clínico, vacunas, recordatorios y reportes |
-| **Colecciones** | `LinkedHashMap` en los repositorios; `filter`, `groupingBy`, `sumOf`, `sortedBy`, `associateWith`, `maxByOrNull` en servicios y reportes |
-| Interfaz de consola | `ui/AplicacionConsola.kt` con `util/Consola.kt` |
-| **Validación de entradas** | `util/Validaciones.kt` (texto, correo, teléfono salvadoreño, fechas, rangos numéricos) y relectura automática en `Consola.pedirX` |
-| **Manejo de errores** | Jerarquía en `excepciones/`, `try/catch` en `Consola.menu` y en `Main.kt` |
-| **Logs en archivos de texto** | `util/Bitacora.kt` → `logs/vetchart.log` y `logs/errores.log` (con traza completa) |
-| Repositorio con una rama por integrante | Ver `docs/GUIA_GITHUB.md` |
-
-## Cumplimiento de los requerimientos funcionales mínimos.
-
-| # | Requerimiento | Implementación |
-|---|---|---|
-| 1 | **Módulo principal de gestión (CRUD)** | Menú *Gestión de clientes* y *Gestión de mascotas*: crear, consultar, actualizar y eliminar (baja lógica cuando existe historial clínico) |
-| 2 | **Módulo de procesamiento o cálculo** | `ServicioCitas`: validación de horarios, detección de traslapes, bloques disponibles y cálculo del costo (tarifa base + recargo por emergencia − descuento por cliente frecuente). `Vacuna.proximaDosis`: cálculo del esquema de vacunación |
-| 3 | **Visualización de resultados** | Listados tabulados, expediente completo de cada mascota, agenda por veterinario y gráficos de barras en texto |
-| 4 | **Generación de reportes o resúmenes** | Menú *Reportes estadísticos*: resumen general, mascotas por especie, citas por estado y tipo, ingresos, producción por veterinario, clientes frecuentes, diagnósticos más frecuentes y carga semanal |
-| 5 | **Actualización dinámica de datos** | Al registrar una consulta, la cita pasa a *Atendida* y el peso de la mascota se actualiza; al cancelar o reprogramar, la agenda y los reportes cambian de inmediato; los recordatorios se recalculan en cada consulta |
-
----
-
-## Relación con la Etapa 1
-
-- Los **roles y permisos** de la Tabla 3 se aplican en `Sesion` y en cada servicio.
-- Las **entidades** (Cliente, Mascota, Cita, Consulta, Vacuna) son las mismas descritas en la capa Modelo de la arquitectura MVC.
-- La separación `ui` / `servicio` / `repositorio` / `modelo` anticipa la estructura Vista–Controlador–Modelo de la aplicación Android.
-- El esquema de vacunación con dosis iniciales y refuerzos retoma las guías WSAVA citadas en la Etapa 1.
-
-## Próximos pasos (Etapa 3)
-
-Sustituir `AlmacenDatos` por repositorios contra Cloud Firestore, reemplazar `Persona.autenticar`
-por Firebase Authentication y trasladar `ui/AplicacionConsola.kt` a las pantallas Android de los mockups.
+- Los datos siguen en memoria: se pierden al cerrar la app (Firestore llega en la siguiente entrega).
+- La recuperación de contraseña se simula; el inicio con Google se habilitará con Firebase Authentication.
+- La versión de consola de la Etapa 2 se conserva en la carpeta [`etapa2-consola/`](etapa2-consola/).

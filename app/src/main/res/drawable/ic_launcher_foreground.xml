@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Huella de mascota centrada en la zona segura del ícono adaptable. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="30" android:translateY="30">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M10.5,15.5m-4.5,0a4.5,5.5 0,1 1,9 0a4.5,5.5 0,1 1,-9 0" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M19,8m-4.5,0a4.5,5.5 0,1 1,9 0a4.5,5.5 0,1 1,-9 0" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M29,8m-4.5,0a4.5,5.5 0,1 1,9 0a4.5,5.5 0,1 1,-9 0" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M37.5,15.5m-4.5,0a4.5,5.5 0,1 1,9 0a4.5,5.5 0,1 1,-9 0" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M24,22C17,22 11,31 11,37C11,41 14,43 17,42C20,41 22,40 24,40C26,40 28,41 31,42C34,43 37,41 37,37C37,31 31,22 24,22Z" />
+    </group>
+</vector>
