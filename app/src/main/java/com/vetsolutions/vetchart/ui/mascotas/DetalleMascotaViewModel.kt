@@ -8,11 +8,13 @@ import androidx.lifecycle.viewModelScope
 import com.vetsolutions.vetchart.datos.ContenedorApp
 import com.vetsolutions.vetchart.excepciones.VetChartException
 import com.vetsolutions.vetchart.modelo.Rol
+import com.vetsolutions.vetchart.modelo.TipoVacuna
 import com.vetsolutions.vetchart.ui.ResumenCita
 import com.vetsolutions.vetchart.ui.ResumenMascota
 import com.vetsolutions.vetchart.ui.resumenCita
 import com.vetsolutions.vetchart.ui.resumenMascota
 import com.vetsolutions.vetchart.util.Bitacora
+import com.vetsolutions.vetchart.util.ReglasFormulario
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -48,6 +50,8 @@ data class EstadoDetalleMascota(
     val citas: List<ResumenCita> = emptyList(),
     val vacunasPendientes: List<String> = emptyList(),
     val puedeEditar: Boolean = false,
+    val puedeVacunar: Boolean = false,
+    val tiposVacuna: List<TipoVacuna> = emptyList(),
     val puedeEliminar: Boolean = false,
     val error: String? = null,
     val mensaje: String? = null,
@@ -95,6 +99,9 @@ class DetalleMascotaViewModel(
                 vacunasPendientes = contenedor.servicioClinico.esquemaPendiente(idMascota).map { it.etiqueta },
                 puedeEditar = mascota.activa && sesion.rol != Rol.VETERINARIO, // Tabla 3
                 puedeEliminar = sesion.rol != Rol.VETERINARIO && mascota.activa,
+                // Solo el médico veterinario registra vacunas (Tabla 3).
+                puedeVacunar = sesion.rol == Rol.VETERINARIO && mascota.activa,
+                tiposVacuna = TipoVacuna.entries.filter { it.aplicaA(mascota.especie) },
                 error = null
             )
         } catch (e: VetChartException) {
@@ -118,6 +125,25 @@ class DetalleMascotaViewModel(
             contenedor.notificarCambio()
         } catch (e: VetChartException) {
             estado = estado.copy(mensaje = e.message)
+        }
+    }
+
+    /**
+     * Registra una dosis. El servicio de la Etapa 2 calcula el número de dosis y
+     * la próxima fecha; la vacuna se guarda en Firestore y el carné del cliente
+     * se actualiza en tiempo real. Devuelve el error para el diálogo o null.
+     */
+    fun aplicarVacuna(tipo: TipoVacuna?, fecha: LocalDate?, lote: String): String? {
+        if (tipo == null) return "Seleccione la vacuna."
+        if (fecha == null) return "Seleccione la fecha de aplicación."
+        ReglasFormulario.lote(lote)?.let { return it }
+        return try {
+            val vacuna = contenedor.servicioClinico.aplicarVacuna(contenedor.sesionActual(), idMascota, tipo, fecha, lote.trim())
+            contenedor.notificarCambio()
+            estado = estado.copy(mensaje = "Se registró ${vacuna.tipo.etiqueta}, dosis ${vacuna.numeroDosis}.")
+            null
+        } catch (e: VetChartException) {
+            e.message
         }
     }
 

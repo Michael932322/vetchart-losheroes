@@ -1,9 +1,10 @@
-# VetChart Los Héroes — Etapa 3 (aplicación Android con Jetpack Compose)
+# VetChart Los Héroes — Avance 2: integración con Firebase
 
-Primera entrega de la versión Android del proyecto de cátedra: sistema de gestión
-administrativa y clínica para **Veterinaria Los Héroes**. Se reutiliza el núcleo en
-Kotlin de la Etapa 2 (modelo, repositorios, servicios y validaciones) y se le agrega
-una interfaz gráfica construida con **Jetpack Compose** y **Material 3**.
+Aplicación Android (Kotlin + Jetpack Compose) para la gestión administrativa y clínica de
+**Veterinaria Los Héroes**. En este avance la app deja de guardar los datos en memoria:
+la identidad la maneja **Firebase Authentication** (correo/contraseña y Google) y todos los
+registros se guardan en **Cloud Firestore**, asociados al usuario autenticado, con
+sincronización en tiempo real y reglas de seguridad por rol.
 
 **Grupo C – Vet Solutions** · Universidad Don Bosco · Desarrollo de Software para Móviles
 Docente: Ing. Carlos Emanuel Dubón Cornejo
@@ -18,48 +19,66 @@ Docente: Ing. Carlos Emanuel Dubón Cornejo
 
 ---
 
-## Requerimientos de la entrega
+## Requerimientos del Avance 2
 
 | Requerimiento | Dónde está |
 |---|---|
-| Autenticación (login/registro) funcional | `ui/autenticacion/` + `servicio/ServicioAutenticacion.kt` |
-| Módulo principal con interfaz en Compose | `ui/inicio/`, `ui/mascotas/`, `ui/citas/`, `ui/reportes/`, `ui/perfil/` |
-| Navegación entre pantallas | `ui/navegacion/NavegacionVetChart.kt` (Navigation Compose) |
-| Validaciones de formularios | `util/ReglasFormulario.kt` + estado de cada ViewModel |
+| 1. Autenticación con Firebase (correo y Google) | `datos/firebase/IdentidadFirebase.kt`, `ui/autenticacion/ClienteGoogle.kt`, `PantallaLogin`, `PantallaRegistro`, `PantallaCompletarPerfil` |
+| 2. Persistencia en Firestore asociada al usuario | `datos/firebase/` (`EscritorFirestore`, `SincronizadorFirestore`, `MapeadorFirestore`) + [`firestore.rules`](firestore.rules) |
+| 3. Módulos secundarios funcionales | Atender cita (`PantallaAtenderCita`), aplicar vacuna (detalle de mascota), gestión de usuarios (`PantallaUsuarios`), edición de contacto (perfil) |
+| 4. Historial / visualización de registros | `ui/historial/PantallaHistorial.kt` (colección `actividad` en tiempo real) + pestañas Historial/Vacunas/Citas del detalle de mascota |
+| 5. Documento PDF (APA 7) | Entregado en el Aula Digital |
 
-### Pantallas (según los mockups del Anexo A)
+### Qué hace la integración
 
-| Mockup | Pantalla en la app |
-|---|---|
-| Fig. 3 Inicio de sesión | `PantallaLogin` (+ `PantallaRegistro` y diálogo de recuperación) |
-| Fig. 4 Menú principal | `PantallaInicio` |
-| Fig. 5 Lista de mascotas | `PantallaMascotas` (búsqueda y filtros) |
-| Fig. 6 Detalle de mascota | `PantallaDetalleMascota` (pestañas Historial / Vacunas / Citas) |
-| Fig. 7 Lista de citas | `PantallaCitas` (confirmar y cancelar) |
-| Fig. 8 Nueva cita | `PantallaNuevaCita` (horarios libres y costo estimado) |
-| Fig. 9 Historial clínico | Pestaña Historial del detalle (línea de tiempo) |
-| Fig. 10 Reportes estadísticos | `PantallaReportes` (solo administrador y veterinario) |
-| — | `PantallaFormularioMascota` (registrar / editar) y `PantallaPerfil` |
+- **Correo y contraseña**: registro (siempre con rol cliente), inicio de sesión, recuperación
+  de contraseña por correo real y bloqueo tras 5 intentos fallidos.
+- **Google**: botón *Continuar con Google* con Credential Manager. La primera vez se pide
+  teléfono, dirección y consentimiento de privacidad para crear el perfil.
+- **Sesión persistente**: Firebase recuerda la sesión; al abrir la app se entra directo al menú.
+  Al cerrar sesión se detienen las escuchas y se vacía la caché. El personal se desconecta tras
+  15 minutos sin uso, y si un administrador desactiva una cuenta, esa sesión se cierra al instante.
+- **Firestore**: colecciones `usuarios`, `mascotas`, `citas`, `consultas`, `vacunas`, `agenda` y
+  `actividad`. Los documentos de usuario usan el UID como id y los demás guardan `idCliente`.
+- **Tiempo real y sin conexión**: las pantallas se actualizan solas cuando otro dispositivo cambia
+  algo; la caché persistente permite ver y registrar datos sin red.
+- **Reglas de seguridad**: el cliente solo lee lo suyo, solo el veterinario registra consultas y
+  vacunas, la bitácora no se puede editar ni borrar, y nadie puede asignarse un rol de personal.
 
----
+## Configurar Firebase (una sola vez, ~15 minutos)
+
+La guía paso a paso está en [`docs/CONFIGURAR_FIREBASE.md`](docs/CONFIGURAR_FIREBASE.md).
+Resumen:
+
+1. Crear el proyecto en <https://console.firebase.google.com> y agregar una app Android con el
+   paquete `com.vetsolutions.vetchart`.
+2. Registrar la huella **SHA-1** de la llave de depuración (`./gradlew signingReport`).
+3. *Authentication → Sign-in method*: activar **Correo electrónico/contraseña** y **Google**.
+4. *Firestore Database → Crear base de datos* (modo producción, región `us-central1` o cercana).
+5. *Firestore → Reglas*: pegar el contenido de [`firestore.rules`](firestore.rules) y **Publicar**.
+6. Descargar `google-services.json` (después de activar Google) y copiarlo en `app/`.
+7. Abrir la app y tocar **Preparar cuentas de prueba en Firebase** en la pantalla de inicio de sesión.
+
+> `google-services.json` se sube al repositorio para que el docente y el equipo puedan compilar.
+> No es una contraseña: el acceso a los datos lo controlan las reglas de seguridad. Para que
+> *Continuar con Google* funcione en otra computadora, agregue también su SHA-1 en Firebase.
 
 ## Cómo ejecutar
 
-1. Android Studio (Ladybug o más reciente) → `File > Open` → seleccionar esta carpeta.
-2. Esperar a que termine **Gradle Sync** (descarga las dependencias la primera vez).
-3. Crear o elegir un emulador con Android 8.0 (API 26) o superior y presionar **Run ▶**.
-
-Desde la terminal:
+1. Android Studio (Ladybug o más reciente) → `File > Open` → esta carpeta.
+2. Copiar `google-services.json` en `app/` y esperar **Gradle Sync**.
+3. Emulador con **Google Play** (Android 8.0 / API 26 o superior) e internet → **Run ▶**.
 
 ```bash
-./gradlew assembleDebug          # genera app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest      # pruebas unitarias (lógica, autenticación, validaciones)
-./gradlew connectedAndroidTest   # prueba de interfaz en un emulador encendido
+./gradlew assembleDebug          # APK de depuración
+./gradlew testDebugUnitTest      # 16 pruebas unitarias (sin conexión: usan implementaciones en memoria)
+./gradlew connectedAndroidTest   # prueba de interfaz (requiere las cuentas de prueba en Firebase)
 ```
 
-### Usuarios de prueba
+### Cuentas de prueba
 
-En la pantalla de inicio de sesión hay botones de **Cuentas de prueba** que llenan el formulario.
+Se crean con el botón **Preparar cuentas de prueba en Firebase** (o al tocar los chips de la
+pantalla de inicio de sesión después de prepararlas).
 
 | Correo | Contraseña | Rol |
 |---|---|---|
@@ -70,41 +89,32 @@ En la pantalla de inicio de sesión hay botones de **Cuentas de prueba** que lle
 | `arodriguez@correo.com` | `cliente123` | Cliente |
 | `ahernandez@correo.com` | `cliente123` | Cliente |
 
-Las cuentas nuevas creadas desde **Regístrese** siempre tienen rol de cliente y exigen
-una contraseña de al menos 8 caracteres con letras y números.
-
----
-
 ## Arquitectura
 
 ```
 app/src/main/java/com/vetsolutions/vetchart/
-├── MainActivity.kt              Única actividad; carga el tema y la navegación
-├── VetChartAplicacion.kt        Application: bitácora y contenedor de dependencias
-├── datos/                       ContenedorApp (sesión + servicios) y DatosIniciales
-├── modelo/                      Entidades de la Etapa 2 (sin cambios)
-├── repositorio/                 Repositorios en memoria de la Etapa 2
-├── servicio/                    Reglas de negocio de la Etapa 2 + ServicioAutenticacion
-├── util/                        Validaciones, ReglasFormulario y Bitacora
-├── excepciones/                 Jerarquía VetChartException
-└── ui/
-    ├── tema/                    Colores, tipografía y TemaVetChart (Material 3)
-    ├── componentes/             Composables reutilizables (campos, botones, tarjetas)
-    ├── navegacion/              Rutas, barra inferior y NavHost
-    ├── autenticacion/           Login, registro y sus ViewModels
-    ├── inicio/ mascotas/ citas/ reportes/ perfil/
-    ├── ModelosUi.kt             Modelos inmutables para la interfaz
-    └── Dependencias.kt          LocalContenedor y vetViewModel { }
+├── VetChartAplicacion.kt        Configura Firestore (caché persistente) y crea el contenedor
+├── datos/
+│   ├── ContenedorApp.kt         Sesión, avisos, servicios e inyección de dependencias
+│   ├── Sincronizacion.kt        Contrato de sincronización, historial de actividad
+│   ├── firebase/                IdentidadFirebase, PerfilesFirestore, EscritorFirestore,
+│   │                            SincronizadorFirestore, MapeadorFirestore, SembradorDemo
+│   └── local/                   Implementaciones en memoria para las pruebas unitarias
+├── modelo/ servicio/ util/      Lógica de la Etapa 2 (casi sin cambios)
+├── repositorio/                 Repositorios = caché local con punto de extensión de persistencia
+└── ui/                          Compose: autenticacion, inicio, mascotas, citas, reportes,
+                                 perfil, historial, usuarios
 ```
 
-- **Vista**: funciones `@Composable` sin estado propio; reciben el estado y avisan los eventos.
-- **Controlador**: un `ViewModel` por pantalla. Valida, llama a los servicios y publica un
-  estado inmutable (`data class Estado…`). Así se aplica el flujo unidireccional de datos.
-- **Modelo**: las mismas clases de la Etapa 2. `ContenedorApp.cambios` avisa a todas las
-  pantallas cuando cambian los datos, para que se actualicen sin recargar.
+Los servicios de la Etapa 2 no conocen Firebase. Los repositorios en memoria funcionan como
+caché: cuando un servicio crea o actualiza algo, `EscritorFirestore` lo guarda en Firestore en
+un lote atómico (documento + agenda + línea de actividad); cuando Firestore avisa un cambio,
+`SincronizadorFirestore` reemplaza la caché y las pantallas se recargan.
 
-## Limitaciones de esta entrega
+```
+Pantalla (Compose) → ViewModel → Servicio (reglas Etapa 2) → Repositorio (caché)
+                                                              ↓ EscritorFirestore   ↑ SincronizadorFirestore
+                                                          Cloud Firestore  ←— reglas de seguridad —→
+```
 
-- Los datos siguen en memoria: se pierden al cerrar la app (Firestore llega en la siguiente entrega).
-- La recuperación de contraseña se simula; el inicio con Google se habilitará con Firebase Authentication.
-- La versión de consola de la Etapa 2 se conserva en la carpeta [`etapa2-consola/`](etapa2-consola/).
+La versión de consola de la Etapa 2 se conserva en [`etapa2-consola/`](etapa2-consola/).

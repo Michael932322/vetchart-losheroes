@@ -13,6 +13,7 @@ import com.vetsolutions.vetchart.modelo.Rol
 import com.vetsolutions.vetchart.modelo.Vacuna
 import com.vetsolutions.vetchart.modelo.Veterinario
 import com.vetsolutions.vetchart.util.Bitacora
+import java.security.SecureRandom
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -34,9 +35,33 @@ interface Repositorio<T : Identificable> {
 }
 
 /**
+ * Avance 2: recibe cada cambio que hacen los servicios sobre un repositorio para
+ * guardarlo fuera de la memoria (en Cloud Firestore). Gracias a este punto de
+ * extensión los servicios de la Etapa 2 no cambiaron: siguen llamando a
+ * crear, actualizar y eliminar, y la capa de datos decide dónde se persiste.
+ */
+interface EscuchaPersistencia<T> {
+    fun alGuardar(entidad: T, esNueva: Boolean)
+    fun alEliminar(entidad: T)
+}
+
+/** Generador de identificadores aleatorios cortos y legibles (sin 0/O ni 1/I). */
+object GeneradorIds {
+    private const val ALFABETO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    private val aleatorio = SecureRandom()
+
+    fun aleatorio(longitud: Int = 6): String =
+        (1..longitud).map { ALFABETO[aleatorio.nextInt(ALFABETO.length)] }.joinToString("")
+}
+
+/**
  * Implementación en memoria basada en un [LinkedHashMap], que conserva el orden
  * de inserción. Las clases específicas heredan de esta para añadir búsquedas
  * propias de cada entidad (HERENCIA aplicada a la capa de datos).
+ *
+ * Desde el Avance 2 funciona como caché local de Firestore: los cambios hechos
+ * por los servicios se envían a [persistencia] y los datos que llegan del
+ * servidor se cargan con [reemplazarTodo].
  */
 open class RepositorioMemoria<T : Identificable>(
     private val nombreEntidad: String,
@@ -46,8 +71,24 @@ open class RepositorioMemoria<T : Identificable>(
     private val datos = LinkedHashMap<String, T>()
     private var secuencia = 0
 
-    /** Genera identificadores correlativos del tipo MAS-001, CIT-014, etc. */
+    /** Destino de los cambios (Firestore). Es nulo en las pruebas y en el modo local. */
+    var persistencia: EscuchaPersistencia<T>? = null
+
+    /**
+     * Con varios dispositivos escribiendo en la misma base de datos, un contador
+     * local repetiría identificadores; por eso en la nube se usan ids aleatorios.
+     */
+    var idsAleatorios: Boolean = false
+
+    /** Genera identificadores del tipo MAS-001 (local) o MAS-K7P2QX (en la nube). */
     fun siguienteId(): String {
+        if (idsAleatorios) {
+            var id: String
+            do {
+                id = "%s-%s".format(prefijo, GeneradorIds.aleatorio())
+            } while (datos.containsKey(id))
+            return id
+        }
         secuencia++
         return "%s-%03d".format(prefijo, secuencia)
     }
@@ -56,7 +97,21 @@ open class RepositorioMemoria<T : Identificable>(
         if (datos.containsKey(entidad.id)) throw EntidadDuplicadaException(nombreEntidad, entidad.id)
         datos[entidad.id] = entidad
         Bitacora.info("Se creó $nombreEntidad ${entidad.id}")
+        persistencia?.alGuardar(entidad, esNueva = true)
         return entidad
+    }
+
+    /**
+     * Sustituye el contenido completo con los datos recibidos del servidor. No
+     * avisa a [persistencia], porque esos datos ya están guardados en la nube.
+     */
+    fun reemplazarTodo(entidades: Collection<T>) {
+        datos.clear()
+        entidades.forEach { datos[it.id] = it }
+    }
+
+    fun limpiar() {
+        datos.clear()
     }
 
     override fun obtener(id: String): T =
@@ -70,6 +125,7 @@ open class RepositorioMemoria<T : Identificable>(
         if (!datos.containsKey(entidad.id)) throw EntidadNoEncontradaException(nombreEntidad, entidad.id)
         datos[entidad.id] = entidad
         Bitacora.info("Se actualizó $nombreEntidad ${entidad.id}")
+        persistencia?.alGuardar(entidad, esNueva = false)
         return entidad
     }
 
@@ -78,6 +134,7 @@ open class RepositorioMemoria<T : Identificable>(
         val eliminado = datos.remove(clave) ?: datos.remove(id.trim())
         if (eliminado == null) throw EntidadNoEncontradaException(nombreEntidad, id)
         Bitacora.advertencia("Se eliminó $nombreEntidad $id")
+        persistencia?.alEliminar(eliminado)
         return true
     }
 
@@ -108,7 +165,40 @@ class RepositorioMascotas : RepositorioMemoria<Mascota>("mascota", "MAS") {
         filtrar { it.nombre.contains(texto.trim(), ignoreCase = true) }
 }
 
+/**
+ * Bloque ocupado en la agenda de un veterinario. Se publica en la colección
+ * `agenda` de Firestore sin datos personales, para que un cliente pueda ver qué
+ * horarios están libres sin tener acceso a las citas de otros clientes.
+ */
+data class BloqueAgenda(
+    val idCita: String,
+    val idVeterinario: String,
+    val inicio: LocalDateTime,
+    val fin: LocalDateTime
+)
+
 class RepositorioCitas : RepositorioMemoria<Cita>("cita", "CIT") {
+
+    private var bloquesExternos: List<BloqueAgenda> = emptyList()
+
+    /** Carga los bloques ocupados que llegan de la colección `agenda`. */
+    fun reemplazarAgenda(bloques: List<BloqueAgenda>) {
+        bloquesExternos = bloques
+    }
+
+    /**
+     * Ocupación completa de un veterinario: sus citas vigentes que este usuario
+     * puede ver, más los bloques de citas ajenas. Si una cita se conoce
+     * localmente, su estado local tiene prioridad sobre el bloque publicado.
+     */
+    fun ocupacion(idVeterinario: String): List<BloqueAgenda> {
+        val conocidas = listar().map { it.id }.toSet()
+        val propias = filtrar { it.idVeterinario == idVeterinario && it.estaVigente() }
+            .map { BloqueAgenda(it.id, it.idVeterinario, it.fechaHora, it.fechaHoraFin) }
+        val ajenas = bloquesExternos.filter { it.idVeterinario == idVeterinario && it.idCita !in conocidas }
+        return propias + ajenas
+    }
+
     fun porMascota(idMascota: String): List<Cita> =
         filtrar { it.idMascota == idMascota }.sortedBy { it.fechaHora }
 
@@ -156,4 +246,18 @@ class AlmacenDatos {
     val citas = RepositorioCitas()
     val consultas = RepositorioConsultas()
     val vacunas = RepositorioVacunas()
+
+    private val todos: List<RepositorioMemoria<*>>
+        get() = listOf(personas, mascotas, citas, consultas, vacunas)
+
+    /** Activa los identificadores aleatorios en todos los repositorios (modo nube). */
+    fun usarIdsAleatorios() {
+        todos.forEach { it.idsAleatorios = true }
+    }
+
+    /** Vacía la caché al cerrar sesión, para que el siguiente usuario no vea datos ajenos. */
+    fun limpiar() {
+        todos.forEach { it.limpiar() }
+        citas.reemplazarAgenda(emptyList())
+    }
 }

@@ -11,6 +11,10 @@ import java.time.LocalDate
  * ENCAPSULAMIENTO: los atributos modificables usan `private set`, por lo que solo
  * pueden cambiarse a través de métodos que validan el nuevo valor. La contraseña
  * nunca se almacena en texto plano ni se expone: se guarda su resumen SHA-256.
+ *
+ * Avance 2 (Firebase): con Firebase Authentication la contraseña la administra
+ * Google y nunca llega a Firestore; en ese modo se pasa una cadena vacía y el
+ * [id] de la persona es el UID que entrega Firebase Authentication.
  */
 abstract class Persona(
     override val id: String,

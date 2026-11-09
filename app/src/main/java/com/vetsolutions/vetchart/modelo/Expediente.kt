@@ -145,6 +145,16 @@ class Cita(
         estado = EstadoCita.PENDIENTE
     }
 
+    /**
+     * Restaura el estado de una cita leída desde Cloud Firestore. Solo la usa la
+     * capa de datos (visibilidad `internal`): la interfaz y los servicios siguen
+     * cambiando el estado únicamente con confirmar, cancelar, reprogramar o atender.
+     */
+    internal fun restaurar(estadoGuardado: EstadoCita, motivoGuardado: String?) {
+        estado = estadoGuardado
+        motivoCancelacion = motivoGuardado
+    }
+
     fun actualizarNotas(nuevas: String) {
         notas = nuevas.trim().take(200)
     }

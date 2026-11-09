@@ -30,4 +30,10 @@ class OperacionNoPermitidaException(accion: String, rol: String) :
 class EstadoInvalidoException(detalle: String) : VetChartException(detalle)
 
 /** Se lanza cuando el correo o la contraseña no coinciden, o la cuenta está bloqueada. */
-class AutenticacionException(mensaje: String) : VetChartException(mensaje)
+open class AutenticacionException(mensaje: String) : VetChartException(mensaje)
+
+/** El proveedor de identidad (Firebase Authentication) rechazó el correo o la contraseña. */
+class CredencialesInvalidasException : AutenticacionException("Correo o contraseña incorrectos.")
+
+/** El usuario cerró el selector de cuentas de Google sin elegir una. */
+class InicioCanceladoException : AutenticacionException("Se canceló el inicio de sesión con Google.")

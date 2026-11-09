@@ -73,8 +73,48 @@ class ServicioGestion(private val datos: AlmacenDatos) {
         sesion.exigir("desactivar clientes", Rol.ADMINISTRADOR)
         val cliente = datos.personas.obtener(idCliente)
         cliente.desactivar()
-        datos.mascotas.porCliente(idCliente).forEach { it.darDeBaja() }
+        datos.personas.actualizar(cliente)
+        datos.mascotas.porCliente(idCliente).forEach {
+            it.darDeBaja()
+            datos.mascotas.actualizar(it)
+        }
         Bitacora.advertencia("Cliente $idCliente desactivado junto con sus mascotas")
+    }
+
+    // ---------- Gestión de usuarios (Avance 2) ----------
+
+    /** Todos los usuarios ordenados por rol y nombre; solo para el administrador (Tabla 3). */
+    fun listarUsuarios(sesion: Sesion): List<Persona> {
+        sesion.exigir("gestionar usuarios", Rol.ADMINISTRADOR)
+        return datos.personas.listar().sortedWith(compareBy({ it.rol.ordinal }, { it.nombre }))
+    }
+
+    /**
+     * Activa o desactiva la cuenta de un usuario. La cuenta desactivada ya no
+     * puede leer ni escribir en Firestore, porque las reglas de seguridad exigen
+     * que el perfil esté activo, y su sesión abierta se cierra en tiempo real.
+     */
+    fun cambiarEstadoUsuario(sesion: Sesion, idUsuario: String, activo: Boolean): Persona {
+        sesion.exigir("activar o desactivar usuarios", Rol.ADMINISTRADOR)
+        if (idUsuario == sesion.usuario.id) {
+            throw DatosInvalidosException("usuario", "no puede desactivar su propia cuenta")
+        }
+        val persona = datos.personas.obtener(idUsuario)
+        if (persona.activo == activo) return persona
+        if (activo) persona.activar() else persona.desactivar()
+        datos.personas.actualizar(persona)
+        Bitacora.advertencia("Usuario $idUsuario ${if (activo) "activado" else "desactivado"} por ${sesion.usuario.id}")
+        return persona
+    }
+
+    /** El cliente actualiza su teléfono y dirección desde el perfil. */
+    fun actualizarContacto(sesion: Sesion, telefono: String, direccion: String): Cliente {
+        val cliente = datos.personas.buscar(sesion.usuario.id) as? Cliente ?: sesion.usuario as? Cliente
+            ?: throw DatosInvalidosException("perfil", "solo los clientes registran dirección")
+        cliente.actualizarContacto(telefono, null)
+        cliente.actualizarDireccion(direccion)
+        if (datos.personas.existe(cliente.id)) datos.personas.actualizar(cliente) else datos.personas.crear(cliente)
+        return cliente
     }
 
     // ---------- Mascotas ----------

@@ -19,8 +19,11 @@ import java.time.LocalTime
 
 /**
  * Carga un conjunto de datos de prueba para demostrar el funcionamiento del
- * sistema durante la defensa. En la Etapa 3 esta clase se sustituirá por la
- * lectura desde Cloud Firestore. 
+ * sistema durante la defensa.
+ *
+ * Avance 2: la app ya lee los datos desde Cloud Firestore. Esta clase se usa en
+ * las pruebas unitarias y como fuente del botón «Preparar cuentas de prueba en
+ * Firebase», que sube estos mismos registros (ver SembradorDemo).
  */
 object DatosIniciales {
 

@@ -7,10 +7,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vetsolutions.vetchart.datos.ContenedorApp
 import com.vetsolutions.vetchart.excepciones.VetChartException
-import com.vetsolutions.vetchart.servicio.Sesion
 import com.vetsolutions.vetchart.util.Bitacora
 import com.vetsolutions.vetchart.util.ReglasFormulario
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class EstadoRegistro(
@@ -82,9 +81,9 @@ class RegistroViewModel(private val contenedor: ContenedorApp) : ViewModel() {
         viewModelScope.launch {
             estado = estado.copy(cargando = true)
             try {
-                delay(500)
                 val datos = estado
-                val cliente = contenedor.servicioAutenticacion.registrarCliente(
+                // Crea la cuenta en Firebase Authentication y el perfil en Firestore.
+                val sesion = contenedor.servicioAutenticacion.registrarCliente(
                     nombre = datos.nombre,
                     telefono = datos.telefono,
                     correo = datos.correo,
@@ -93,10 +92,11 @@ class RegistroViewModel(private val contenedor: ContenedorApp) : ViewModel() {
                     direccion = datos.direccion,
                     aceptaPrivacidad = datos.aceptaPrivacidad
                 )
-                contenedor.notificarCambio()
-                contenedor.abrirSesion(Sesion(cliente)) // inicia sesión con la cuenta nueva
+                contenedor.abrirSesion(sesion) // inicia sesión con la cuenta nueva
             } catch (e: VetChartException) {
                 estado = estado.copy(cargando = false, mensajeError = e.message)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Bitacora.error("Error inesperado en el registro", e)
                 estado = estado.copy(cargando = false, mensajeError = "Ocurrió un error inesperado. Intente de nuevo.")

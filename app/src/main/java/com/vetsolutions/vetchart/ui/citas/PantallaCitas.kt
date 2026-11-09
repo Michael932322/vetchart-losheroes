@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vetsolutions.vetchart.modelo.EstadoCita
+import com.vetsolutions.vetchart.modelo.Rol
 import com.vetsolutions.vetchart.ui.Formatos
 import com.vetsolutions.vetchart.ui.ResumenCita
 import com.vetsolutions.vetchart.ui.componentes.CampoTexto
@@ -55,7 +57,7 @@ import com.vetsolutions.vetchart.ui.vetViewModel
 /** Citas próximas e historial (Figura 7 del Anexo A). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PantallaCitas(onNueva: () -> Unit) {
+fun PantallaCitas(onNueva: () -> Unit, onAtender: (String) -> Unit) {
     val viewModel = vetViewModel { CitasViewModel(it) }
     val estado = viewModel.estado
     val mensajes = remember { SnackbarHostState() }
@@ -116,8 +118,11 @@ fun PantallaCitas(onNueva: () -> Unit) {
                 items(lista, key = { it.id }) { cita ->
                     TarjetaCita(
                         cita = cita,
+                        // Solo el médico veterinario registra información clínica (Tabla 3).
+                        puedeAtender = estado.rol == Rol.VETERINARIO,
                         onConfirmar = { viewModel.confirmar(cita.id) },
-                        onCancelar = { citaACancelar = cita }
+                        onCancelar = { citaACancelar = cita },
+                        onAtender = { onAtender(cita.id) }
                     )
                 }
             }
@@ -138,7 +143,13 @@ fun PantallaCitas(onNueva: () -> Unit) {
 }
 
 @Composable
-private fun TarjetaCita(cita: ResumenCita, onConfirmar: () -> Unit, onCancelar: () -> Unit) {
+private fun TarjetaCita(
+    cita: ResumenCita,
+    puedeAtender: Boolean,
+    onConfirmar: () -> Unit,
+    onCancelar: () -> Unit,
+    onAtender: () -> Unit
+) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -171,9 +182,12 @@ private fun TarjetaCita(cita: ResumenCita, onConfirmar: () -> Unit, onCancelar: 
                         .padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                 ) {
-                    OutlinedButton(onClick = onCancelar) { Text("Cancelar cita") }
+                    OutlinedButton(onClick = onCancelar) { Text(if (puedeAtender) "Cancelar" else "Cancelar cita") }
                     if (cita.estado == EstadoCita.PENDIENTE) {
                         FilledTonalButton(onClick = onConfirmar) { Text("Confirmar") }
+                    }
+                    if (puedeAtender) {
+                        Button(onClick = onAtender) { Text("Atender") }
                     }
                 }
             }

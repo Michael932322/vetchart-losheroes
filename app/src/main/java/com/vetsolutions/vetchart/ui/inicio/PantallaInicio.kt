@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Vaccines
@@ -54,6 +55,7 @@ fun PantallaInicio(
     onCitas: () -> Unit,
     onNuevaCita: () -> Unit,
     onReportes: () -> Unit,
+    onHistorial: () -> Unit,
     onVerMascota: (String) -> Unit
 ) {
     val viewModel = vetViewModel { InicioViewModel(it) }
@@ -104,6 +106,14 @@ fun PantallaInicio(
                     if (estado.rol != Rol.CLIENTE) {
                         AccesoRapido(Icons.Filled.BarChart, "Reportes", onReportes, Modifier.weight(1f))
                     } else {
+                        AccesoRapido(Icons.Filled.History, "Historial", onHistorial, Modifier.weight(1f))
+                    }
+                }
+            }
+            if (estado.rol != Rol.CLIENTE) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AccesoRapido(Icons.Filled.History, "Historial", onHistorial, Modifier.weight(1f))
                         Spacer(Modifier.weight(1f))
                     }
                 }

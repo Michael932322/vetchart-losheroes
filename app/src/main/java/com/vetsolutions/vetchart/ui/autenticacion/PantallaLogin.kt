@@ -3,6 +3,14 @@
 package com.vetsolutions.vetchart.ui.autenticacion
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import com.vetsolutions.vetchart.ui.componentes.DialogoConfirmacion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +79,8 @@ fun PantallaLogin(onIrARegistro: () -> Unit) {
     val enfoque = LocalFocusManager.current
     val mensajes = remember { SnackbarHostState() }
     var mostrarRecuperacion by rememberSaveable { mutableStateOf(false) }
+    var confirmarDemo by rememberSaveable { mutableStateOf(false) }
+    val contexto = LocalContext.current
 
     LaunchedEffect(estado.mensajeInfo) {
         estado.mensajeInfo?.let {
@@ -127,9 +137,21 @@ fun PantallaLogin(onIrARegistro: () -> Unit) {
                 BotonPrincipal(
                     texto = "Iniciar sesión",
                     cargando = estado.cargando,
+                    habilitado = !estado.ocupado,
                     onClick = {
                         enfoque.clearFocus()
                         viewModel.iniciarSesion()
+                    }
+                )
+
+                SeparadorTexto("o")
+
+                BotonGoogle(
+                    cargando = estado.cargandoGoogle,
+                    habilitado = !estado.ocupado,
+                    onClick = {
+                        enfoque.clearFocus()
+                        viewModel.iniciarSesionGoogle { ClienteGoogle.obtenerIdToken(contexto) }
                     }
                 )
 
@@ -140,8 +162,44 @@ fun PantallaLogin(onIrARegistro: () -> Unit) {
 
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 CuentasDePrueba(onElegir = { correo, clave -> viewModel.usarCuentaDePrueba(correo, clave) })
+                if (viewModel.puedePrepararDemo) {
+                    TextButton(onClick = { confirmarDemo = true }, enabled = !estado.ocupado) {
+                        Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text("Preparar cuentas de prueba en Firebase")
+                    }
+                }
             }
         }
+    }
+
+    if (confirmarDemo) {
+        DialogoConfirmacion(
+            titulo = "Datos de demostración",
+            mensaje = "Se crearán en Firebase las seis cuentas de prueba (administrador, veterinarios y clientes) " +
+                "con sus mascotas, citas, consultas y vacunas. Si ya existen, se actualizan.",
+            textoConfirmar = "Preparar",
+            onConfirmar = {
+                confirmarDemo = false
+                viewModel.prepararDemo()
+            },
+            onCancelar = { confirmarDemo = false }
+        )
+    }
+
+    estado.progresoDemo?.let { paso ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Preparando Firebase") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.size(16.dp))
+                    Text(paso)
+                }
+            },
+            confirmButton = {}
+        )
     }
 
     if (mostrarRecuperacion) {
@@ -194,6 +252,48 @@ fun MensajeError(texto: String) {
             Icon(Icons.Filled.ErrorOutline, contentDescription = null)
             Spacer(Modifier.size(8.dp))
             Text(texto, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun SeparadorTexto(texto: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(Modifier.weight(1f))
+        Text(
+            texto,
+            modifier = Modifier.padding(horizontal = 12.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        HorizontalDivider(Modifier.weight(1f))
+    }
+}
+
+/** Botón de inicio con Google (Firebase Authentication + Credential Manager). */
+@Composable
+private fun BotonGoogle(cargando: Boolean, habilitado: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = habilitado,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+    ) {
+        if (cargando) {
+            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("G", fontWeight = FontWeight.Bold, color = Color(0xFF4285F4), style = MaterialTheme.typography.labelLarge)
+            }
+            Spacer(Modifier.size(12.dp))
+            Text("Continuar con Google")
         }
     }
 }

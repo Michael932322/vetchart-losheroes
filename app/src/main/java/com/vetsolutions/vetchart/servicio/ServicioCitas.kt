@@ -120,13 +120,16 @@ class ServicioCitas(private val datos: AlmacenDatos) {
     fun horariosDisponibles(idVeterinario: String, dia: LocalDate, tipo: TipoConsulta): List<LocalTime> {
         if (dia.dayOfWeek == DayOfWeek.SUNDAY) return emptyList()
         val cierre = if (dia.dayOfWeek == DayOfWeek.SATURDAY) CIERRE_SABADO else CIERRE
-        val ocupadas = agendaDelDia(idVeterinario, dia)
+        // Avance 2: incluye los bloques de la colección "agenda" de Firestore, de modo
+        // que un cliente no vea como libres los horarios ocupados por otros clientes.
+        val ocupadas = datos.citas.ocupacion(idVeterinario)
+            .filter { it.inicio.toLocalDate() == dia || it.fin.toLocalDate() == dia }
         val libres = mutableListOf<LocalTime>()
         var bloque = APERTURA
         while (!bloque.plusMinutes(tipo.duracionMinutos).isAfter(cierre)) {
             val inicio = LocalDateTime.of(dia, bloque)
             val fin = inicio.plusMinutes(tipo.duracionMinutos)
-            val choca = ocupadas.any { inicio.isBefore(it.fechaHoraFin) && it.fechaHora.isBefore(fin) }
+            val choca = ocupadas.any { inicio.isBefore(it.fin) && it.inicio.isBefore(fin) }
             if (!choca && inicio.isAfter(LocalDateTime.now())) libres.add(bloque)
             bloque = bloque.plusMinutes(30)
         }
@@ -180,12 +183,18 @@ class ServicioCitas(private val datos: AlmacenDatos) {
         }
     }
 
+    /**
+     * Revisa los choques con todas las citas vigentes del veterinario, incluidas
+     * las de otros clientes publicadas en la agenda compartida. El mensaje no
+     * muestra el identificador de la otra cita para no exponer datos ajenos.
+     */
     private fun validarDisponibilidad(cita: Cita) {
-        val conflicto = datos.citas.listar().firstOrNull { cita.seSolapaCon(it) }
+        val conflicto = datos.citas.ocupacion(cita.idVeterinario).firstOrNull {
+            it.idCita != cita.id && cita.fechaHora.isBefore(it.fin) && it.inicio.isBefore(cita.fechaHoraFin)
+        }
         if (conflicto != null) {
             throw ConflictoAgendaException(
-                "el veterinario ya tiene la cita ${conflicto.id} de ${conflicto.fechaHora.toLocalTime()} " +
-                    "a ${conflicto.fechaHoraFin.toLocalTime()}"
+                "el veterinario ya tiene una cita de ${conflicto.inicio.toLocalTime()} a ${conflicto.fin.toLocalTime()}"
             )
         }
     }

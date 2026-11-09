@@ -1,0 +1,222 @@
+rules_version = '2';
+
+// Reglas de seguridad de Cloud Firestore para VetChart Los Héroes (Avance 2).
+// Aplican en el servidor los permisos por rol de la Tabla 3 de la Etapa 1:
+// aunque alguien modificara la app, no podría leer ni escribir datos ajenos.
+// Publicación: consola de Firebase > Firestore Database > Reglas (pegar y Publicar),
+// o con Firebase CLI: firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Funciones de apoyo ----------
+
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function rutaPerfil() {
+      return /databases/$(database)/documents/usuarios/$(request.auth.uid);
+    }
+
+    function perfil() {
+      return get(rutaPerfil()).data;
+    }
+
+    // El perfil debe existir y estar activo: una cuenta desactivada pierde el acceso.
+    function activo() {
+      return autenticado() && exists(rutaPerfil()) && perfil().activo == true;
+    }
+
+    function esAdmin()       { return activo() && perfil().rol == 'ADMINISTRADOR'; }
+    function esVeterinario() { return activo() && perfil().rol == 'VETERINARIO'; }
+    function esCliente()     { return activo() && perfil().rol == 'CLIENTE'; }
+    function esPersonal()    { return esAdmin() || esVeterinario(); }
+
+    // Cuentas del personal de demostración. En producción el rol del personal se
+    // asignaría con Custom Claims desde el Admin SDK (Cloud Functions).
+    function esCorreoPersonalDemo() {
+      return request.auth.token.email.lower() in
+        ['admin@vetheroes.sv', 'rrosales@vetheroes.sv', 'amartinez@vetheroes.sv'];
+    }
+
+    function texto(valor, minimo, maximo) {
+      return valor is string && valor.size() >= minimo && valor.size() <= maximo;
+    }
+
+    function cambiaAlguno(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(campos);
+    }
+
+    function soloCambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+
+    // ---------- Validación de datos ----------
+
+    function usuarioValido(d) {
+      return texto(d.nombre, 3, 60)
+        && texto(d.telefono, 8, 9)
+        && texto(d.correo, 5, 80)
+        && d.rol in ['CLIENTE', 'VETERINARIO', 'ADMINISTRADOR']
+        && d.activo is bool;
+    }
+
+    function mascotaValida(d) {
+      return texto(d.nombre, 2, 40)
+        && texto(d.raza, 2, 40)
+        && d.especie in ['PERRO', 'GATO', 'AVE', 'CONEJO', 'OTRO']
+        && d.pesoKg is number && d.pesoKg > 0 && d.pesoKg <= 120
+        && d.idCliente is string
+        && d.activa is bool
+        && d.alergias is list;
+    }
+
+    function citaValida(d) {
+      return d.idMascota is string
+        && d.idCliente is string
+        && d.idVeterinario is string
+        && d.fechaHora is timestamp
+        && d.tipo in ['GENERAL', 'CONTROL', 'VACUNACION', 'EMERGENCIA', 'CIRUGIA', 'ESTETICA']
+        && d.estado in ['PENDIENTE', 'CONFIRMADA', 'ATENDIDA', 'CANCELADA']
+        && d.notas is string && d.notas.size() <= 200;
+    }
+
+    function mascotaDe(idMascota) {
+      return get(/databases/$(database)/documents/mascotas/$(idMascota)).data;
+    }
+
+    // ---------- usuarios/{uid}: perfil y rol ----------
+    match /usuarios/{idUsuario} {
+      // Cada quien lee su perfil; el personal lee todos; cualquier usuario puede
+      // ver a los veterinarios (para elegir con quién agendar).
+      allow read: if autenticado()
+        && (uid() == idUsuario || esPersonal() || resource.data.rol == 'VETERINARIO');
+
+      // Registro: el documento solo lo crea el dueño de la cuenta, con su mismo
+      // correo, activo y con rol de cliente (salvo el personal de demostración).
+      allow create: if autenticado() && uid() == idUsuario
+        && usuarioValido(request.resource.data)
+        && request.resource.data.correo.lower() == request.auth.token.email.lower()
+        && request.resource.data.activo == true
+        && (request.resource.data.rol == 'CLIENTE' || esCorreoPersonalDemo());
+
+      // El usuario edita sus datos de contacto, pero no su rol, estado ni correo.
+      // El administrador puede activar o desactivar cuentas.
+      allow update: if usuarioValido(request.resource.data) && (
+        (uid() == idUsuario && activo() && !cambiaAlguno(['rol', 'activo', 'correo', 'fechaRegistro', 'consentimientoPrivacidad']))
+        || esAdmin()
+      );
+
+      allow delete: if false;
+    }
+
+    // ---------- mascotas/{id} ----------
+    match /mascotas/{idMascota} {
+      allow read: if esPersonal() || (esCliente() && resource.data.idCliente == uid());
+
+      allow create: if mascotaValida(request.resource.data)
+        && (esAdmin() || (esCliente() && request.resource.data.idCliente == uid()));
+
+      // El dueño no cambia; el veterinario actualiza el peso tras la consulta.
+      allow update: if mascotaValida(request.resource.data)
+        && request.resource.data.idCliente == resource.data.idCliente
+        && (esPersonal() || (esCliente() && resource.data.idCliente == uid()));
+
+      allow delete: if esAdmin() || (esCliente() && resource.data.idCliente == uid());
+    }
+
+    // ---------- citas/{id} ----------
+    match /citas/{idCita} {
+      allow read: if esPersonal() || (esCliente() && resource.data.idCliente == uid());
+
+      // El cliente solo agenda citas pendientes para sus propias mascotas.
+      allow create: if citaValida(request.resource.data) && (
+        esPersonal()
+        || (esCliente()
+            && request.resource.data.idCliente == uid()
+            && request.resource.data.estado == 'PENDIENTE'
+            && mascotaDe(request.resource.data.idMascota).idCliente == uid())
+      );
+
+      // El cliente puede confirmar, cancelar o reprogramar las suyas, pero no
+      // marcarlas como atendidas ni cambiar la mascota o el dueño.
+      allow update: if citaValida(request.resource.data)
+        && request.resource.data.idCliente == resource.data.idCliente
+        && request.resource.data.idMascota == resource.data.idMascota
+        && (
+          esPersonal()
+          || (esCliente()
+              && resource.data.idCliente == uid()
+              && request.resource.data.estado in ['PENDIENTE', 'CONFIRMADA', 'CANCELADA']
+              && soloCambia(['estado', 'fechaHora', 'fin', 'notas', 'motivoCancelacion',
+                             'idVeterinario', 'actualizadoPor', 'actualizadoEn']))
+        );
+
+      allow delete: if false; // las citas se cancelan, no se borran
+    }
+
+    // ---------- agenda/{idCita}: horarios ocupados sin datos personales ----------
+    match /agenda/{idCita} {
+      allow read: if activo();
+
+      // Se escribe en el mismo lote que la cita: getAfter() comprueba que la cita
+      // resultante pertenece al cliente que escribe.
+      allow write: if esPersonal()
+        || (esCliente()
+            && request.resource.data.idCliente == uid()
+            && getAfter(/databases/$(database)/documents/citas/$(idCita)).data.idCliente == uid());
+    }
+
+    // ---------- consultas/{id}: solo el veterinario registra información clínica ----------
+    match /consultas/{idConsulta} {
+      allow read: if esPersonal() || (esCliente() && resource.data.idCliente == uid());
+
+      allow create: if esVeterinario()
+        && request.resource.data.idVeterinario == uid()
+        && texto(request.resource.data.diagnostico, 4, 200)
+        && texto(request.resource.data.tratamiento, 4, 200);
+
+      allow update: if esVeterinario() && resource.data.idVeterinario == uid()
+        && request.resource.data.idVeterinario == uid();
+
+      allow delete: if false; // el expediente clínico no se borra
+    }
+
+    // ---------- vacunas/{id} ----------
+    match /vacunas/{idVacuna} {
+      allow read: if esPersonal() || (esCliente() && resource.data.idCliente == uid());
+
+      allow create: if esVeterinario()
+        && request.resource.data.idVeterinario == uid()
+        && request.resource.data.numeroDosis is int
+        && request.resource.data.numeroDosis >= 1;
+
+      allow update: if esVeterinario() && resource.data.idVeterinario == uid()
+        && request.resource.data.idVeterinario == uid();
+
+      allow delete: if false;
+    }
+
+    // ---------- actividad/{id}: bitácora inmutable ----------
+    match /actividad/{idRegistro} {
+      allow read: if esPersonal() || (esCliente() && resource.data.idCliente == uid());
+
+      // Cada usuario solo firma con su propio UID y con la hora del servidor.
+      allow create: if activo()
+        && request.resource.data.uid == uid()
+        && request.resource.data.fecha == request.time
+        && texto(request.resource.data.accion, 3, 500);
+
+      allow update, delete: if false;
+    }
+
+    // Cualquier otra ruta queda cerrada.
+    match /{documento=**} {
+      allow read, write: if false;
+    }
+  }
+}
