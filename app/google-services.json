@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "280028394926",
+    "project_id": "vetchart-los-heroes",
+    "storage_bucket": "vetchart-los-heroes.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:280028394926:android:01f01d04c0aef7d97f843f",
+        "android_client_info": {
+          "package_name": "com.vetsolutions.vetchart"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "280028394926-71fap78d2cuoduqmoui74gbrrsnifdpk.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vetsolutions.vetchart",
+            "certificate_hash": "a533ec5fc01dd70f083429a2f3e176bbe0fe190e"
+          }
+        },
+        {
+          "client_id": "280028394926-8sqh7efg4vu596c2mp247u5h6utvqf9b.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDcqZAuYzQNkHDmyXdzl8xTrcUklq0k50Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "280028394926-8sqh7efg4vu596c2mp247u5h6utvqf9b.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
