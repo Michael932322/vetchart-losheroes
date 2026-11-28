@@ -21,21 +21,27 @@ object Rutas {
 
     const val LOGIN = "login"
     const val REGISTRO = "registro"
+    const val COMPLETAR_PERFIL = "completar-perfil"
 
     const val INICIO = "inicio"
     const val MASCOTAS = "mascotas"
     const val CITAS = "citas"
     const val REPORTES = "reportes"
     const val PERFIL = "perfil"
+    const val HISTORIAL = "historial"
+    const val USUARIOS = "usuarios"
 
     const val ARG_ID_MASCOTA = "idMascota"
     const val DETALLE_MASCOTA = "mascotas/detalle/{$ARG_ID_MASCOTA}"
     const val FORMULARIO_MASCOTA = "mascotas/formulario?$ARG_ID_MASCOTA={$ARG_ID_MASCOTA}"
     const val NUEVA_CITA = "citas/nueva?$ARG_ID_MASCOTA={$ARG_ID_MASCOTA}"
+    const val ARG_ID_CITA = "idCita"
+    const val ATENDER_CITA = "citas/atender/{$ARG_ID_CITA}"
 
     // Solo se envía el identificador; la pantalla carga los datos desde el repositorio.
     fun detalleMascota(id: String) = "mascotas/detalle/$id"
     fun formularioMascota(id: String? = null) = if (id == null) "mascotas/formulario" else "mascotas/formulario?$ARG_ID_MASCOTA=$id"
+    fun atenderCita(idCita: String) = "citas/atender/$idCita"
     fun nuevaCita(idMascota: String? = null) = if (idMascota == null) "citas/nueva" else "citas/nueva?$ARG_ID_MASCOTA=$idMascota"
 }
 

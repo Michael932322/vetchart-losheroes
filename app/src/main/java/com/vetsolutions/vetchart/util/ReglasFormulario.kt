@@ -61,6 +61,12 @@ object ReglasFormulario {
             null
         }
 
+    /** Motivo, diagnóstico y tratamiento de una consulta (mismos límites que la clase Consulta). */
+    fun textoClinico(valor: String, campo: String, maximo: Int): String? =
+        revisar { Validaciones.texto(valor, campo, 4, maximo) }
+
+    fun lote(valor: String): String? = revisar { Validaciones.texto(valor, "lote", 3, 20) }
+
     fun notas(valor: String): String? =
         if (valor.length > 200) "Las notas no pueden superar 200 caracteres." else null
 

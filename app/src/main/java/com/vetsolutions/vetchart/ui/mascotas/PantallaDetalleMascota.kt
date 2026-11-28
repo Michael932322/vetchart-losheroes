@@ -37,7 +37,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Tab
@@ -57,7 +60,11 @@ import androidx.compose.ui.unit.dp
 import com.vetsolutions.vetchart.ui.Formatos
 import com.vetsolutions.vetchart.ui.ResumenCita
 import com.vetsolutions.vetchart.ui.componentes.AvatarInicial
+import com.vetsolutions.vetchart.modelo.TipoVacuna
 import com.vetsolutions.vetchart.ui.componentes.BotonPrincipal
+import com.vetsolutions.vetchart.ui.componentes.CampoFecha
+import com.vetsolutions.vetchart.ui.componentes.CampoTexto
+import com.vetsolutions.vetchart.ui.componentes.SelectorOpciones
 import com.vetsolutions.vetchart.ui.componentes.CargandoPantalla
 import com.vetsolutions.vetchart.ui.componentes.DialogoConfirmacion
 import com.vetsolutions.vetchart.ui.componentes.EstadoVacio
@@ -66,6 +73,7 @@ import com.vetsolutions.vetchart.ui.componentes.EtiquetaEstado
 import com.vetsolutions.vetchart.ui.componentes.PantallaBase
 import com.vetsolutions.vetchart.ui.tema.EstadoConfirmada
 import com.vetsolutions.vetchart.ui.vetViewModel
+import java.time.LocalDate
 
 private val pestanas = listOf("Historial", "Vacunas", "Citas")
 
@@ -82,6 +90,7 @@ fun PantallaDetalleMascota(
     val mensajes = remember { SnackbarHostState() }
     var pestana by rememberSaveable { mutableIntStateOf(0) }
     var confirmarEliminar by rememberSaveable { mutableStateOf(false) }
+    var aplicarVacuna by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(estado.mensaje) {
         estado.mensaje?.let {
@@ -148,6 +157,15 @@ fun PantallaDetalleMascota(
                         }
                     }
                     1 -> {
+                        if (estado.puedeVacunar) {
+                            item {
+                                OutlinedButton(onClick = { aplicarVacuna = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Filled.Vaccines, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Aplicar vacuna")
+                                }
+                            }
+                        }
                         if (estado.vacunasPendientes.isNotEmpty()) {
                             item { VacunasPendientes(estado.vacunasPendientes) }
                         }
@@ -165,6 +183,18 @@ fun PantallaDetalleMascota(
                 }
             }
         }
+    }
+
+    if (aplicarVacuna) {
+        DialogoAplicarVacuna(
+            tipos = estado.tiposVacuna,
+            onGuardar = { tipo, fecha, lote ->
+                val error = viewModel.aplicarVacuna(tipo, fecha, lote)
+                if (error == null) aplicarVacuna = false
+                error
+            },
+            onCerrar = { aplicarVacuna = false }
+        )
     }
 
     if (confirmarEliminar) {
@@ -316,5 +346,57 @@ private fun FilaCitaMascota(cita: ResumenCita) {
         headlineContent = { Text(cita.tipo.etiqueta) },
         supportingContent = { Text("${Formatos.fechaHora(cita.fechaHora)}\nCon ${cita.veterinario}") },
         trailingContent = { EtiquetaEstado(cita.estado) }
+    )
+}
+
+/** Diálogo del médico veterinario para registrar una dosis de vacuna. */
+@Composable
+private fun DialogoAplicarVacuna(
+    tipos: List<TipoVacuna>,
+    onGuardar: (TipoVacuna?, LocalDate?, String) -> String?,
+    onCerrar: () -> Unit
+) {
+    var tipo by remember { mutableStateOf(tipos.firstOrNull()) }
+    var fecha by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
+    var lote by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        title = { Text("Aplicar vacuna") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SelectorOpciones(
+                    etiqueta = "Vacuna",
+                    opciones = tipos,
+                    seleccion = tipo,
+                    textoDe = { it.etiqueta },
+                    onSeleccion = {
+                        tipo = it
+                        error = null
+                    }
+                )
+                CampoFecha(
+                    etiqueta = "Fecha de aplicación",
+                    fecha = fecha,
+                    onFecha = {
+                        fecha = it
+                        error = null
+                    },
+                    permitirFuturas = false
+                )
+                CampoTexto(
+                    valor = lote,
+                    onCambio = {
+                        lote = it.take(20).uppercase()
+                        error = null
+                    },
+                    etiqueta = "Lote",
+                    ayuda = "Ejemplo: RB-2026-118",
+                    error = error
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { error = onGuardar(tipo, fecha, lote) }) { Text("Registrar") } },
+        dismissButton = { TextButton(onClick = onCerrar) { Text("Cancelar") } }
     )
 }

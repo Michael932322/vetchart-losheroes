@@ -2,6 +2,25 @@
 
 package com.vetsolutions.vetchart.ui.navegacion
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import com.vetsolutions.vetchart.ui.autenticacion.PantallaCompletarPerfil
+import com.vetsolutions.vetchart.ui.citas.PantallaAtenderCita
+import com.vetsolutions.vetchart.ui.historial.PantallaHistorial
+import com.vetsolutions.vetchart.ui.usuarios.PantallaUsuarios
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,8 +65,17 @@ import com.vetsolutions.vetchart.ui.reportes.PantallaReportes
  */
 @Composable
 fun NavegacionVetChart(contenedor: ContenedorApp) {
+    val inicializando by contenedor.inicializando.collectAsStateWithLifecycle()
+    if (inicializando) {
+        // Mientras se recupera la sesión que Firebase recuerda, no se muestra el login.
+        PantallaArranque()
+        return
+    }
+
     val navController = rememberNavController()
     val sesion by contenedor.sesion.collectAsStateWithLifecycle()
+    val perfilPendiente by contenedor.perfilPendiente.collectAsStateWithLifecycle()
+    val avisos = remember { SnackbarHostState() }
     val entradaActual by navController.currentBackStackEntryAsState()
     val destinoActual = entradaActual?.destination
     val destinos = DestinoPrincipal.para(sesion?.rol)
@@ -67,8 +95,21 @@ fun NavegacionVetChart(contenedor: ContenedorApp) {
         }
     }
 
+    // Primera vez con Google: se completa el perfil antes de entrar.
+    LaunchedEffect(perfilPendiente) {
+        if (perfilPendiente != null && navController.currentDestination?.route != Rutas.COMPLETAR_PERFIL) {
+            navController.navigate(Rutas.COMPLETAR_PERFIL)
+        }
+    }
+
+    // Avisos globales: errores de Firestore o cierre de sesión forzado.
+    LaunchedEffect(Unit) {
+        contenedor.avisos.collect { avisos.showSnackbar(it) }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(avisos) },
         bottomBar = {
             if (mostrarBarra) {
                 NavigationBar {
@@ -92,7 +133,7 @@ fun NavegacionVetChart(contenedor: ContenedorApp) {
     ) { relleno ->
         NavHost(
             navController = navController,
-            startDestination = Rutas.GRAFO_AUTENTICACION,
+            startDestination = if (sesion != null) Rutas.GRAFO_PRINCIPAL else Rutas.GRAFO_AUTENTICACION,
             modifier = Modifier.padding(relleno)
         ) {
             navigation(startDestination = Rutas.LOGIN, route = Rutas.GRAFO_AUTENTICACION) {
@@ -101,6 +142,9 @@ fun NavegacionVetChart(contenedor: ContenedorApp) {
                 }
                 composable(Rutas.REGISTRO) {
                     PantallaRegistro(onAtras = { navController.popBackStack() })
+                }
+                composable(Rutas.COMPLETAR_PERFIL) {
+                    PantallaCompletarPerfil(onCancelar = { navController.popBackStack(Rutas.LOGIN, inclusive = false) })
                 }
             }
 
@@ -111,6 +155,7 @@ fun NavegacionVetChart(contenedor: ContenedorApp) {
                         onCitas = { navController.irADestinoPrincipal(Rutas.CITAS) },
                         onNuevaCita = { navController.navigate(Rutas.nuevaCita()) },
                         onReportes = { navController.irADestinoPrincipal(Rutas.REPORTES) },
+                        onHistorial = { navController.navigate(Rutas.HISTORIAL) },
                         onVerMascota = { id -> navController.navigate(Rutas.detalleMascota(id)) }
                     )
                 }
@@ -148,7 +193,20 @@ fun NavegacionVetChart(contenedor: ContenedorApp) {
                     )
                 }
                 composable(Rutas.CITAS) {
-                    PantallaCitas(onNueva = { navController.navigate(Rutas.nuevaCita()) })
+                    PantallaCitas(
+                        onNueva = { navController.navigate(Rutas.nuevaCita()) },
+                        onAtender = { id -> navController.navigate(Rutas.atenderCita(id)) }
+                    )
+                }
+                composable(
+                    route = Rutas.ATENDER_CITA,
+                    arguments = listOf(navArgument(Rutas.ARG_ID_CITA) { type = NavType.StringType })
+                ) { entrada ->
+                    PantallaAtenderCita(
+                        idCita = entrada.arguments?.getString(Rutas.ARG_ID_CITA).orEmpty(),
+                        onAtras = { navController.popBackStack() },
+                        onGuardada = { navController.popBackStack() }
+                    )
                 }
                 composable(
                     route = Rutas.NUEVA_CITA,
@@ -164,7 +222,14 @@ fun NavegacionVetChart(contenedor: ContenedorApp) {
                     )
                 }
                 composable(Rutas.REPORTES) { PantallaReportes() }
-                composable(Rutas.PERFIL) { PantallaPerfil() }
+                composable(Rutas.PERFIL) {
+                    PantallaPerfil(
+                        onHistorial = { navController.navigate(Rutas.HISTORIAL) },
+                        onUsuarios = { navController.navigate(Rutas.USUARIOS) }
+                    )
+                }
+                composable(Rutas.HISTORIAL) { PantallaHistorial(onAtras = { navController.popBackStack() }) }
+                composable(Rutas.USUARIOS) { PantallaUsuarios(onAtras = { navController.popBackStack() }) }
             }
         }
     }
@@ -185,5 +250,26 @@ private fun NavHostController.irADestinoPrincipal(ruta: String) {
         popUpTo(Rutas.INICIO) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+}
+
+/** Pantalla breve mientras se verifica la sesión guardada por Firebase. */
+@Composable
+private fun PantallaArranque() {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            Icons.Filled.Pets,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Spacer(Modifier.height(16.dp))
+        Text("VetChart Los Héroes", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(24.dp))
+        CircularProgressIndicator()
     }
 }
