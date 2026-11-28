@@ -1,8 +1,9 @@
-# VetChart Los Héroes — Avance 2: integración con Firebase
+# VetChart Los Héroes — Entrega final
+
+[![Licencia: CC BY-NC-SA 4.0](https://licensebuttons.net/l/by-nc-sa/4.0/88x31.png)](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es)
 
 Aplicación Android (Kotlin + Jetpack Compose) para la gestión administrativa y clínica de
-**Veterinaria Los Héroes**. En este avance la app deja de guardar los datos en memoria:
-la identidad la maneja **Firebase Authentication** (correo/contraseña y Google) y todos los
+**Veterinaria Los Héroes**: citas, expedientes clínicos, vacunas y reportes. La identidad la maneja **Firebase Authentication** (correo/contraseña y Google) y todos los
 registros se guardan en **Cloud Firestore**, asociados al usuario autenticado, con
 sincronización en tiempo real y reglas de seguridad por rol.
 
@@ -19,15 +20,41 @@ Docente: Ing. Carlos Emanuel Dubón Cornejo
 
 ---
 
-## Requerimientos del Avance 2
+## Requerimientos de la entrega final
 
 | Requerimiento | Dónde está |
 |---|---|
-| 1. Autenticación con Firebase (correo y Google) | `datos/firebase/IdentidadFirebase.kt`, `ui/autenticacion/ClienteGoogle.kt`, `PantallaLogin`, `PantallaRegistro`, `PantallaCompletarPerfil` |
-| 2. Persistencia en Firestore asociada al usuario | `datos/firebase/` (`EscritorFirestore`, `SincronizadorFirestore`, `MapeadorFirestore`) + [`firestore.rules`](firestore.rules) |
-| 3. Módulos secundarios funcionales | Atender cita (`PantallaAtenderCita`), aplicar vacuna (detalle de mascota), gestión de usuarios (`PantallaUsuarios`), edición de contacto (perfil) |
-| 4. Historial / visualización de registros | `ui/historial/PantallaHistorial.kt` (colección `actividad` en tiempo real) + pestañas Historial/Vacunas/Citas del detalle de mascota |
-| 5. Documento PDF (APA 7) | Entregado en el Aula Digital |
+| 1. Autenticación con Firebase (correo y redes sociales) | Correo/contraseña y Google: `datos/firebase/IdentidadFirebase.kt`, `ui/autenticacion/` (`PantallaLogin`, `PantallaRegistro`, `PantallaCompletarPerfil`, `ClienteGoogle`) |
+| 2. Módulos principales y secundarios | Principales: mascotas, citas, inicio, reportes y perfil. Secundarios: atender cita, aplicar vacuna, historial de actividad y gestión de usuarios (`ui/`) |
+| 3. Persistencia en Firestore | `datos/firebase/` (`EscritorFirestore`, `SincronizadorFirestore`, `MapeadorFirestore`) + [`firestore.rules`](firestore.rules) |
+| 4. Diseño UX/UI con Jetpack Compose | `ui/` (Material 3, tema propio en `ui/tema/`) |
+| 5. Mockups | Sección [Mockups](#mockups) de este README (`docs/mockups/`) |
+| 6. Licencia Creative Commons | [`LICENSE`](LICENSE) — CC BY-NC-SA 4.0 |
+| 7. Repositorio con rama por alumno | Sección [Ramas y colaboradores](#ramas-y-colaboradores) |
+
+## Mockups
+
+Diseño de las pantallas principales de la aplicación.
+
+| Iniciar sesión | Inicio | Mascotas | Detalle de mascota |
+|---|---|---|---|
+| ![Iniciar sesión](docs/mockups/01-login.png) | ![Inicio](docs/mockups/02-inicio.png) | ![Mascotas](docs/mockups/03-mascotas.png) | ![Detalle de mascota](docs/mockups/04-detalle-mascota.png) |
+
+| Citas | Nueva cita | Historial de actividad | Gestión de usuarios |
+|---|---|---|---|
+| ![Citas](docs/mockups/05-citas.png) | ![Nueva cita](docs/mockups/06-nueva-cita.png) | ![Historial](docs/mockups/07-historial.png) | ![Usuarios](docs/mockups/08-usuarios.png) |
+
+## Ramas y colaboradores
+
+Cada integrante trabaja en su propia rama y se integra a `main`:
+
+| Rama | Integrante |
+|---|---|
+| `michael-lopez` | Michael Alejandro López Valle |
+| `alberto-ramirez` | Alberto Alkindi Ramírez Rivas |
+| `angel-rodriguez` | Ángel Josué Rodríguez Alemán |
+| `anderson-hernandez` | Anderson Daniel Hernández Acevedo |
+| `andres-velasquez` | Andrés René Velásquez Rodríguez |
 
 ### Qué hace la integración
 
@@ -118,3 +145,9 @@ Pantalla (Compose) → ViewModel → Servicio (reglas Etapa 2) → Repositorio (
 ```
 
 La versión de consola de la Etapa 2 se conserva en [`etapa2-consola/`](etapa2-consola/).
+
+## Licencia
+
+Este proyecto está bajo la licencia [Creative Commons Atribución-NoComercial-CompartirIgual 4.0 Internacional](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es) (CC BY-NC-SA 4.0). Texto completo en [`LICENSE`](LICENSE).
+
+© 2026 Grupo C – Vet Solutions, Universidad Don Bosco.
