@@ -4,7 +4,6 @@ import com.vetsolutions.vetchart.excepciones.DatosInvalidosException
 import com.vetsolutions.vetchart.util.Validaciones
 import java.security.MessageDigest
 import java.time.LocalDate
-
 /**
  * HERENCIA. Clase base abstracta de todos los usuarios del sistema.
  *
@@ -65,10 +64,11 @@ abstract class Persona(
     fun activar() {
         activo = true
     }
-
     /** Las subclases amplían esta descripción llamando a `super.descripcion()`. */
     open fun descripcion(): String = "$nombre | ${rol.etiqueta} | $correo | $telefono"
 
+/*jjjjj*/
+    
     override fun lineaReporte(): String =
         "%-8s %-28s %-18s %-24s %s".format(id, nombre, rol.etiqueta, correo, if (activo) "Activo" else "Inactivo")
 
