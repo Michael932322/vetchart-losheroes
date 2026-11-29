@@ -113,7 +113,7 @@ pantalla de inicio de sesión después de prepararlas).
 | `rrosales@vetheroes.sv` | `vet123` | Médico veterinario |
 | `amartinez@vetheroes.sv` | `vet123` | Médico veterinario |
 | `aramirez@correo.com` | `cliente123` | Cliente |
-| `arodriguez@correo.com` | `cliente123` | Cliente |
+| `ajrodriguez@correo.com` | `cliente123` | Cliente |
 | `ahernandez@correo.com` | `cliente123` | Cliente |
 
 ## Arquitectura
