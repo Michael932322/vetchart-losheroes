@@ -6,7 +6,6 @@ Programación Orientada a Objetos y una interfaz de consola.
 
 **Grupo C – Vet Solutions** · Universidad Don Bosco · Desarrollo de Software para Móviles
 Docente: Ing. Carlos Emanuel Dubón Cornejo
-
 | Carné | Integrante |
 |---|---|
 | LV220238 | Michael Alejandro López Valle |
@@ -14,8 +13,7 @@ Docente: Ing. Carlos Emanuel Dubón Cornejo
 | RA232736 | Ángel Josué Rodríguez Alemán |
 | HA240610 | Anderson Daniel Hernández Acevedo |
 | VR222732 | Andrés René Velásquez Rodríguez |
-
----
+''''''''''
 
 ## Cómo ejecutar
 
