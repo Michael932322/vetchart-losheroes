@@ -156,4 +156,4 @@ class AlmacenDatos {
     val citas = RepositorioCitas()
     val consultas = RepositorioConsultas()
     val vacunas = RepositorioVacunas()
-}
+} 
